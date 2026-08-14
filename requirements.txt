@@ -1,0 +1,14 @@
+fastapi==0.141.1
+uvicorn==0.52.3
+python-multipart==0.0.32
+pydantic==2.13.4
+requests==2.34.2
+elasticsearch==9.5.0
+easyocr==1.7.2
+Pillow==12.3.0
+numpy==2.5.2
+pydicom==3.0.2
+torch==2.13.0
+torchvision==0.28.0
+python-dotenv==1.0.1
+eland[pytorch,sklearn]>=9.2.0

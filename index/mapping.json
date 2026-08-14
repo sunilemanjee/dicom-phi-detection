@@ -1,0 +1,49 @@
+{
+  "mappings": {
+    "properties": {
+      "image_url": {
+        "type": "keyword",
+        "index": false
+      },
+      "image": {
+        "type": "semantic",
+        "inference_id": ".jina-embeddings-v5-omni-small"
+      },
+      "image_description": {
+        "type": "wildcard",
+        "fields": {
+          "analyzed": {
+            "type": "text"
+          }
+        }
+      },
+      "image_description_semantic": {
+        "type": "semantic_text",
+        "inference_id": ".jina-embeddings-v5-omni-small",
+        "index_options": {
+                 "dense_vector": {
+                   "type": "flat"
+                 }
+               }
+      },
+      "mode": {
+        "type": "keyword"
+      },
+      "batch_id": {
+        "type": "keyword"
+      },
+      "file_name": {
+        "type": "keyword"
+      },
+      "named_entity_output": {
+        "type": "rank_features"
+      },
+      "zero_shot_labels": {
+        "type": "rank_features"
+      },
+      "contains_phi": {
+        "type": "boolean"
+      }
+    }
+  }
+}

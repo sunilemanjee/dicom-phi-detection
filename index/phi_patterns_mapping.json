@@ -1,0 +1,22 @@
+{
+  "mappings": {
+    "properties": {
+      "category": {
+        "type": "keyword"
+      },
+      "label": {
+        "type": "keyword"
+      },
+      "description": {
+        "type": "text"
+      },
+      "pattern": {
+        "type": "keyword",
+        "index": false
+      },
+      "severity": {
+        "type": "keyword"
+      }
+    }
+  }
+}

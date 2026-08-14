@@ -1,0 +1,142 @@
+[
+  {
+    "category": "identity",
+    "label": "SSN",
+    "description": "US Social Security Number in NNN-NN-NNNN or NNNNNNNNN format.",
+    "pattern": "\\b(?!000|666|9\\d{2})\\d{3}-(?!00)\\d{2}-(?!0000)\\d{4}\\b|\\b(?!000|666|9\\d{2})\\d{9}\\b",
+    "severity": "high"
+  },
+  {
+    "category": "contact",
+    "label": "Phone Number",
+    "description": "US phone number in common formats: (NNN) NNN-NNNN, NNN-NNN-NNNN, NNN.NNN.NNNN, or 10-digit run.",
+    "pattern": "\\b(\\+1[\\s.-]?)?(\\(?\\d{3}\\)?[\\s.-]?)\\d{3}[\\s.-]?\\d{4}\\b",
+    "severity": "high"
+  },
+  {
+    "category": "contact",
+    "label": "Email Address",
+    "description": "Standard email address pattern.",
+    "pattern": "\\b[A-Za-z0-9._%+\\-]+@[A-Za-z0-9.\\-]+\\.[A-Za-z]{2,}\\b",
+    "severity": "high"
+  },
+  {
+    "category": "identity",
+    "label": "Date of Birth",
+    "description": "Dates in common formats near DOB/born/birthdate labels, or standalone yyyy-format dates. Also catches OCR-corrupted dates when DOB: label is present.",
+    "pattern": "\\b(0?[1-9]|1[0-2])[/\\-](0?[1-9]|[12]\\d|3[01])[/\\-](19|20)\\d{2}\\b|\\b(19|20)\\d{2}[/\\-](0?[1-9]|1[0-2])[/\\-](0?[1-9]|[12]\\d|3[01])\\b|(?i)\\b(DOB|date\\s+of\\s+birth|born|birthdate)[:\\s]+[\\d/\\-\\.]{6,10}",
+    "severity": "high"
+  },
+  {
+    "category": "identity",
+    "label": "Medical Record Number",
+    "description": "Alphanumeric strings 6-10 chars appearing near MRN, Medical Record, or Patient ID labels.",
+    "pattern": "(?i)\\b(MRN|medical record(\\s+number)?|patient\\s+id)[:\\s#]*([A-Z0-9]{6,10})\\b",
+    "severity": "high"
+  },
+  {
+    "category": "identity",
+    "label": "Patient Name",
+    "description": "Name near Patient/Name/Pt label, OR standalone ALL-CAPS two-word name (≥4 chars each, letters only) as seen in DICOM annotation headers.",
+    "pattern": "(?i)\\b(patient|pt\\.?|name)[:\\s]+([A-Za-z]+(?:\\s[A-Za-z]+){1,2})\\b|\\b([A-Z]{4,}\\s[A-Z]{4,}(?:\\s[A-Z]{4,})?)\\b",
+    "severity": "high"
+  },
+  {
+    "category": "location",
+    "label": "US ZIP Code",
+    "description": "5-digit or ZIP+4 postal code, often appearing in addresses.",
+    "pattern": "\\b\\d{5}(?:-\\d{4})?\\b",
+    "severity": "medium"
+  },
+  {
+    "category": "location",
+    "label": "Street Address",
+    "description": "Street address beginning with a house number followed by street name and type.",
+    "pattern": "\\b\\d{1,5}\\s+[A-Za-z0-9\\s.,'#-]{3,50}\\s+(St|Street|Ave|Avenue|Blvd|Boulevard|Dr|Drive|Rd|Road|Ln|Lane|Ct|Court|Pl|Place|Way|Pkwy|Parkway)\\.?\\b",
+    "severity": "medium"
+  },
+  {
+    "category": "network",
+    "label": "IP Address",
+    "description": "IPv4 address in dotted-decimal notation.",
+    "pattern": "\\b((25[0-5]|2[0-4]\\d|[01]?\\d\\d?)\\.){3}(25[0-5]|2[0-4]\\d|[01]?\\d\\d?)\\b",
+    "severity": "medium"
+  },
+  {
+    "category": "network",
+    "label": "URL",
+    "description": "HTTP or HTTPS URL, which may identify web portals or patient-facing systems.",
+    "pattern": "https?://[A-Za-z0-9./?=&%+\\-_#@!~:,;]+",
+    "severity": "medium"
+  },
+  {
+    "category": "identity",
+    "label": "Driver License Number",
+    "description": "Common US driver license formats: letter(s) followed by digits, varying by state.",
+    "pattern": "\\b[A-Z]{1,2}\\d{6,8}\\b",
+    "severity": "high"
+  },
+  {
+    "category": "financial",
+    "label": "Credit Card Number",
+    "description": "16-digit credit card number with optional spaces or dashes every 4 digits.",
+    "pattern": "\\b(?:4[0-9]{12}(?:[0-9]{3})?|5[1-5][0-9]{14}|3[47][0-9]{13}|6(?:011|5[0-9]{2})[0-9]{12})\\b",
+    "severity": "high"
+  },
+  {
+    "category": "financial",
+    "label": "Bank Account Number",
+    "description": "Numeric string 8-17 digits appearing near account, acct, or bank labels.",
+    "pattern": "(?i)\\b(account|acct|bank)[:\\s#]*\\d{8,17}\\b",
+    "severity": "high"
+  },
+  {
+    "category": "clinical",
+    "label": "NPI Number",
+    "description": "10-digit National Provider Identifier appearing near NPI label.",
+    "pattern": "(?i)\\b(NPI)[:\\s#]*(\\d{10})\\b",
+    "severity": "high"
+  },
+  {
+    "category": "clinical",
+    "label": "DEA Number",
+    "description": "DEA registration number: 2 letters followed by 7 digits, used to identify prescribers.",
+    "pattern": "\\b[A-Z]{2}\\d{7}\\b",
+    "severity": "high"
+  },
+  {
+    "category": "clinical",
+    "label": "Health Plan Beneficiary Number",
+    "description": "Insurance member or beneficiary ID appearing near member ID, beneficiary, or insurance ID labels.",
+    "pattern": "(?i)\\b(member\\s*id|beneficiary|insurance\\s*id)[:\\s#]*([A-Z0-9]{6,15})\\b",
+    "severity": "high"
+  },
+  {
+    "category": "clinical",
+    "label": "Accession Number",
+    "description": "Radiology accession number appearing near ACC, accession, or order number labels.",
+    "pattern": "(?i)\\b(acc(ession)?(\\.?\\s*no\\.?|\\s*number)?|order\\s*no)[:\\s#]*([A-Z0-9]{4,12})\\b",
+    "severity": "medium"
+  },
+  {
+    "category": "identity",
+    "label": "Passport Number",
+    "description": "US passport number: one letter followed by 8 digits.",
+    "pattern": "\\b[A-Z]{1}\\d{8}\\b",
+    "severity": "high"
+  },
+  {
+    "category": "clinical",
+    "label": "Date of Service",
+    "description": "Dates appearing near DOS, date of service, study date, or exam date labels.",
+    "pattern": "(?i)(DOS|date\\s+of\\s+service|study\\s+date|exam\\s+date)[:\\s]*(0?[1-9]|1[0-2])[/\\-](0?[1-9]|[12]\\d|3[01])[/\\-](19|20)\\d{2}",
+    "severity": "medium"
+  },
+  {
+    "category": "clinical",
+    "label": "Age",
+    "description": "Patient age appearing near age, yr, or years old labels.",
+    "pattern": "(?i)\\b(age|aged?)[:\\s]*(\\d{1,3})\\s*(y\\.?o\\.?|yr?s?\\.?|years?\\s+old)?\\b",
+    "severity": "low"
+  }
+]

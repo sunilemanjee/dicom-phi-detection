@@ -1,0 +1,80 @@
+{
+  "mappings": {
+    "properties": {
+      "file_name": { "type": "keyword" },
+      "image_url": { "type": "keyword", "index": false },
+      "batch_id": { "type": "keyword" },
+      "contains_phi": { "type": "boolean" },
+      "image_description": {
+        "type": "text",
+        "fields": { "keyword": { "type": "keyword", "ignore_above": 512 } }
+      },
+      "named_entity_output": { "type": "rank_features" },
+      "zero_shot_labels": { "type": "rank_features" },
+      "ocr_text": { "type": "text" },
+      "ocr_blocks": {
+        "type": "nested",
+        "properties": {
+          "text": {
+            "type": "text",
+            "fields": { "keyword": { "type": "keyword", "ignore_above": 256 } }
+          },
+          "x": { "type": "integer" },
+          "y": { "type": "integer" },
+          "w": { "type": "integer" },
+          "h": { "type": "integer" },
+          "confidence": { "type": "float" },
+          "phi_detections": {
+            "type": "nested",
+            "properties": {
+              "label": { "type": "keyword" },
+              "category": { "type": "keyword" },
+              "severity": { "type": "keyword" },
+              "description": { "type": "text" },
+              "source": { "type": "keyword" }
+            }
+          },
+          "ner_entities": { "type": "rank_features" },
+          "zero_shot_phi_score": { "type": "float" },
+          "qa_answer": { "type": "keyword" },
+          "qa_score": { "type": "float" }
+        }
+      },
+      "phi_summary": {
+        "properties": {
+          "detected": { "type": "boolean" },
+          "detection_count": { "type": "integer" },
+          "sources": { "type": "keyword" },
+          "matched_labels": { "type": "keyword" }
+        }
+      },
+      "term_evidence": {
+        "properties": {
+          "ocr_hits": {
+            "type": "nested",
+            "properties": {
+              "term": { "type": "keyword" },
+              "label": { "type": "keyword" },
+              "category": { "type": "keyword" },
+              "severity": { "type": "keyword" },
+              "score": { "type": "float" }
+            }
+          },
+          "description_hits": {
+            "type": "nested",
+            "properties": {
+              "term": { "type": "keyword" },
+              "label": { "type": "keyword" },
+              "category": { "type": "keyword" },
+              "severity": { "type": "keyword" },
+              "score": { "type": "float" }
+            }
+          }
+        }
+      },
+      "user_confirmed": { "type": "boolean" },
+      "redacted": { "type": "boolean" },
+      "processed": { "type": "boolean" }
+    }
+  }
+}

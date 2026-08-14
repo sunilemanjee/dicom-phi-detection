@@ -1,0 +1,37 @@
+# Credentials — never commit
+variables.env
+
+# Python virtualenvs
+venv/
+.venv/
+env/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# Generated / output data
+data/redacted/
+data/raw/
+data/vlm_output/
+data/test/vlm_responses/
+
+# Frontend build
+frontend/dist/
+frontend/node_modules/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# DICOM files (large binary — source images in data/test/jpeg are kept)
+*.dcm
+
+# IDE
+.vscode/
+.idea/
+*.swp

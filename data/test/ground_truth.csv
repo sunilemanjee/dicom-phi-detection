@@ -1,0 +1,11 @@
+filename,has_burned_in_phi,phi_text,modality,source
+CR_000_phi.dcm,True,KAREN GONZALEZ | DOB: 05/12/1961 | MRN8078673 | ACC133326,CR,1-1.dcm
+DX_001_phi.dcm,True,ANNA STEPHENS | DOB: 07/16/1969 | MRN1499914 | ACC198246,DX,1-1.dcm
+DX_002_phi.dcm,True,TODD WILSON | DOB: 09/05/1974 | MRN4668136 | ACC343962,DX,1-2.dcm
+DX_003_phi.dcm,True,VANESSA ROMERO MD | DOB: 10/29/1976 | MRN9478454 | ACC731262,DX,1-1.dcm
+CR_004_phi.dcm,True,DAVID FLETCHER | DOB: 07/15/1950 | MRN1445199 | ACC688508,CR,1-1.dcm
+DX_000_clean.dcm,False,,DX,1-1.dcm
+DX_001_clean.dcm,False,,DX,1-1.dcm
+DX_002_clean.dcm,False,,DX,1-5.dcm
+CR_003_clean.dcm,False,,CR,1-1.dcm
+DX_004_clean.dcm,False,,DX,1-3.dcm

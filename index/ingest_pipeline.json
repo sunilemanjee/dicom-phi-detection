@@ -1,0 +1,44 @@
+{
+  "description": "Run biomedical NER and zero-shot classification on image_description, store as rank_features",
+  "processors": [
+    {
+      "inference": {
+        "model_id": "d4data__biomedical-ner-all",
+        "field_map": {
+          "image_description": "text_field"
+        },
+        "target_field": "_ner_tmp",
+        "if": "ctx.image_description != null"
+      }
+    },
+    {
+      "script": {
+        "lang": "painless",
+        "if": "ctx._ner_tmp != null && ctx._ner_tmp.entities != null",
+        "source": "def rankFeatures = new HashMap(); for (def ent : ctx._ner_tmp.entities) { def key = ent.class_name + '_' + ent.entity.replace(' ', '_').replace('.', '').replace(',', ''); double score = ent.class_probability; if (!rankFeatures.containsKey(key) || (double)rankFeatures.get(key) < score) { rankFeatures.put(key, score); } } ctx.named_entity_output = rankFeatures; ctx.remove('_ner_tmp');"
+      }
+    },
+    {
+      "inference": {
+        "model_id": "moritzlaurer__deberta-v3-base-mnli-fever-anli",
+        "field_map": {
+          "image_description": "text_field"
+        },
+        "target_field": "_zs_tmp",
+        "if": "ctx.image_description != null",
+        "inference_config": {
+          "zero_shot_classification": {
+            "labels": ["PII", "PHI", "Sensitive", "Date", "Name"]
+          }
+        }
+      }
+    },
+    {
+      "script": {
+        "lang": "painless",
+        "if": "ctx._zs_tmp != null && ctx._zs_tmp.top_classes != null",
+        "source": "def rankFeatures = new HashMap(); for (def cls : ctx._zs_tmp.top_classes) { rankFeatures.put(cls.class_name, cls.class_probability); } ctx.zero_shot_labels = rankFeatures; ctx.remove('_zs_tmp');"
+      }
+    }
+  ]
+}

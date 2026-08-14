@@ -1,0 +1,1061 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DICOM PHI Detection — Architecture</title>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+  <style>
+    /* ── Reset & Base ───────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:          #0d1117;
+      --surface:     #161b22;
+      --surface2:    #1f2937;
+      --border:      #30363d;
+      --text:        #e6edf3;
+      --muted:       #8b949e;
+      --accent-blue: #58a6ff;
+      --accent-teal: #39d0b5;
+      --accent-amber: #f0a835;
+      --accent-rose: #f47067;
+      --accent-violet:#c084fc;
+      --accent-green: #3fb950;
+      --accent-sky:  #79c0ff;
+      --tag-bg:      #21262d;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    /* ── Page Header ────────────────────────────────────────────────── */
+    header {
+      background: linear-gradient(135deg, #0d1f38 0%, #0d1117 60%);
+      border-bottom: 1px solid var(--border);
+      padding: 36px 48px 32px;
+    }
+    header h1 {
+      font-size: 28px;
+      font-weight: 700;
+      color: var(--accent-blue);
+      letter-spacing: -0.3px;
+    }
+    header p {
+      color: var(--muted);
+      margin-top: 6px;
+      font-size: 14px;
+      max-width: 800px;
+    }
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 16px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 500;
+      border: 1px solid;
+    }
+    .badge-blue   { border-color: var(--accent-blue);   color: var(--accent-blue);   background: rgba(88,166,255,.08); }
+    .badge-teal   { border-color: var(--accent-teal);   color: var(--accent-teal);   background: rgba(57,208,181,.08); }
+    .badge-amber  { border-color: var(--accent-amber);  color: var(--accent-amber);  background: rgba(240,168,53,.08); }
+    .badge-violet { border-color: var(--accent-violet); color: var(--accent-violet); background: rgba(192,132,252,.08); }
+    .badge-green  { border-color: var(--accent-green);  color: var(--accent-green);  background: rgba(63,185,80,.08); }
+    .badge-rose   { border-color: var(--accent-rose);   color: var(--accent-rose);   background: rgba(244,112,103,.08); }
+
+    /* ── Layout ─────────────────────────────────────────────────────── */
+    main {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 40px 48px 80px;
+    }
+
+    /* ── Section headings ───────────────────────────────────────────── */
+    .section-label {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .section-label h2 {
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .section-label .pill {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .pill-blue   { background: rgba(88,166,255,.18); color: var(--accent-blue); }
+    .pill-teal   { background: rgba(57,208,181,.18); color: var(--accent-teal); }
+    .pill-amber  { background: rgba(240,168,53,.18); color: var(--accent-amber); }
+    .pill-violet { background: rgba(192,132,252,.18); color: var(--accent-violet); }
+
+    /* ── Card ────────────────────────────────────────────────────────── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 28px;
+      margin-bottom: 32px;
+    }
+
+    /* ── Mermaid diagram wrapper ─────────────────────────────────────── */
+    .diagram-wrap {
+      overflow-x: auto;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 28px 16px;
+    }
+    .diagram-wrap .mermaid {
+      display: flex;
+      justify-content: center;
+    }
+
+    /* ── Two-column layout ──────────────────────────────────────────── */
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      margin-bottom: 32px;
+    }
+    @media (max-width: 900px) {
+      .two-col { grid-template-columns: 1fr; }
+    }
+
+    /* ── Tables ──────────────────────────────────────────────────────── */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    thead tr {
+      background: var(--surface2);
+      border-bottom: 2px solid var(--border);
+    }
+    thead th {
+      text-align: left;
+      padding: 10px 14px;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      font-size: 11px;
+      letter-spacing: 0.5px;
+    }
+    tbody tr {
+      border-bottom: 1px solid var(--border);
+      transition: background 0.1s;
+    }
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: var(--surface2); }
+    tbody td {
+      padding: 10px 14px;
+      vertical-align: top;
+    }
+    .mono {
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+      font-size: 12px;
+      color: var(--accent-sky);
+    }
+
+    /* ── Tag list ────────────────────────────────────────────────────── */
+    .tag {
+      display: inline-block;
+      background: var(--tag-bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1px 6px;
+      font-size: 11px;
+      color: var(--muted);
+      margin: 2px 2px 0 0;
+    }
+
+    /* ── ES Features highlight ───────────────────────────────────────── */
+    .es-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 16px;
+    }
+    .es-feature {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent-teal);
+      border-radius: 6px;
+      padding: 14px 16px;
+    }
+    .es-feature h4 {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--accent-teal);
+      margin-bottom: 6px;
+    }
+    .es-feature p {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+    .es-feature .sub {
+      font-size: 11px;
+      color: var(--accent-sky);
+      margin-top: 4px;
+      font-family: "SFMono-Regular", Consolas, monospace;
+    }
+
+    /* ── Detection layers ────────────────────────────────────────────── */
+    .layer-row {
+      display: grid;
+      grid-template-columns: 28px 160px 1fr 1fr;
+      gap: 12px;
+      align-items: start;
+      padding: 14px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .layer-row:last-child { border-bottom: none; }
+    .layer-num {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .layer-name {
+      font-weight: 600;
+      font-size: 13px;
+      color: var(--text);
+      padding-top: 4px;
+    }
+    .layer-catches {
+      font-size: 12px;
+      color: var(--muted);
+      padding-top: 4px;
+    }
+    .layer-tech {
+      font-size: 12px;
+      padding-top: 4px;
+    }
+
+    /* ── Data flow section ───────────────────────────────────────────── */
+    .flow-steps {
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+    .flow-step {
+      display: flex;
+      gap: 16px;
+      align-items: flex-start;
+      position: relative;
+    }
+    .flow-step:not(:last-child)::before {
+      content: "";
+      position: absolute;
+      left: 15px;
+      top: 32px;
+      bottom: -16px;
+      width: 2px;
+      background: var(--border);
+    }
+    .flow-step .step-dot {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 12px;
+      flex-shrink: 0;
+      border: 2px solid;
+      margin-top: 2px;
+    }
+    .flow-step .step-body {
+      padding-bottom: 24px;
+    }
+    .flow-step .step-body h4 {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 3px;
+    }
+    .flow-step .step-body p {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .flow-step .step-body .code {
+      font-family: "SFMono-Regular", Consolas, monospace;
+      font-size: 11px;
+      color: var(--accent-sky);
+      margin-top: 4px;
+    }
+
+    /* ── Color helpers ───────────────────────────────────────────────── */
+    .c-blue   { color: var(--accent-blue); }
+    .c-teal   { color: var(--accent-teal); }
+    .c-amber  { color: var(--accent-amber); }
+    .c-violet { color: var(--accent-violet); }
+    .c-green  { color: var(--accent-green); }
+    .c-rose   { color: var(--accent-rose); }
+    .c-sky    { color: var(--accent-sky); }
+
+    .bg-blue   { background: rgba(88,166,255,.15);   border-color: var(--accent-blue); }
+    .bg-teal   { background: rgba(57,208,181,.15);   border-color: var(--accent-teal); }
+    .bg-amber  { background: rgba(240,168,53,.15);   border-color: var(--accent-amber); }
+    .bg-violet { background: rgba(192,132,252,.15);  border-color: var(--accent-violet); }
+    .bg-green  { background: rgba(63,185,80,.15);    border-color: var(--accent-green); }
+    .bg-rose   { background: rgba(244,112,103,.15);  border-color: var(--accent-rose); }
+
+    /* ── Index cards ─────────────────────────────────────────────────── */
+    .index-cards {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-top: 8px;
+    }
+    @media (max-width: 800px) {
+      .index-cards { grid-template-columns: 1fr; }
+    }
+    .index-card {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-top: 3px solid;
+      border-radius: 8px;
+      padding: 16px;
+    }
+    .index-card h4 {
+      font-family: "SFMono-Regular", Consolas, monospace;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+    .index-card ul {
+      list-style: none;
+      padding: 0;
+    }
+    .index-card ul li {
+      font-size: 12px;
+      color: var(--muted);
+      padding: 3px 0;
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+    }
+    .index-card ul li::before {
+      content: "·";
+      color: var(--accent-blue);
+      flex-shrink: 0;
+      margin-top: 0;
+    }
+
+    /* ── Footer ──────────────────────────────────────────────────────── */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 20px 48px;
+      color: var(--muted);
+      font-size: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+  </style>
+</head>
+<body>
+
+<!-- ══ Header ══════════════════════════════════════════════════════════ -->
+<header>
+  <h1>DICOM PHI Detection — Architecture</h1>
+  <p>
+    Automated PHI/PII detection and redaction in DICOM medical images (exported as JPEG).
+    Five-layer ML + pattern-matching detection pipeline with Elasticsearch Serverless at its core,
+    fronted by a React review-and-redaction UI.
+  </p>
+  <div class="badges">
+    <span class="badge badge-blue">React 18 + Vite</span>
+    <span class="badge badge-blue">Python FastAPI</span>
+    <span class="badge badge-teal">Elasticsearch Serverless</span>
+    <span class="badge badge-teal">ES Percolator</span>
+    <span class="badge badge-teal">ES ML Inference</span>
+    <span class="badge badge-amber">EasyOCR</span>
+    <span class="badge badge-amber">Pillow</span>
+    <span class="badge badge-violet">d4data/biomedical-ner-all</span>
+    <span class="badge badge-violet">deberta-v3-base-mnli</span>
+    <span class="badge badge-violet">roberta-base-squad2</span>
+    <span class="badge badge-green">Eland</span>
+  </div>
+</header>
+
+<main>
+
+  <!-- ══ Section 1: Main architecture flow diagram ══════════════════════ -->
+  <section>
+    <div class="section-label">
+      <h2>System Architecture &amp; Data Flow</h2>
+      <span class="pill pill-blue">Mermaid Flowchart</span>
+    </div>
+
+    <div class="diagram-wrap card" style="padding: 24px 8px;">
+      <div class="mermaid">
+%%{init: {
+  "theme": "dark",
+  "themeVariables": {
+    "background": "#1f2937",
+    "mainBkg": "#1f2937",
+    "nodeBorder": "#30363d",
+    "lineColor": "#58a6ff",
+    "fontFamily": "-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif",
+    "fontSize": "13px",
+    "clusterBkg": "#161b22",
+    "clusterBorder": "#30363d",
+    "titleColor": "#e6edf3",
+    "edgeLabelBackground": "#0d1117",
+    "primaryColor": "#1f2937",
+    "primaryTextColor": "#e6edf3",
+    "primaryBorderColor": "#30363d",
+    "secondaryColor": "#161b22",
+    "tertiaryColor": "#0d1117"
+  }
+}}%%
+flowchart TD
+    %% ── Input ────────────────────────────────────────
+    JPEG["📄 DICOM-exported JPEG\n<small>data/test/jpeg/</small>"]
+
+    %% ── Backend ──────────────────────────────────────
+    subgraph BACKEND["  FastAPI Backend  (port 8000)  "]
+        direction TB
+        API["REST API\nGET /api/images\nGET /api/images/{id}\nPOST /api/images/{id}/process\nPOST /api/images/{id}/confirm"]
+        OCR["EasyOCR\nText extraction + bounding boxes\n(x, y, w, h, confidence) per block"]
+        PIL["Pillow\nDraw black rectangles\nover confirmed PHI blocks\n→ save redacted JPEG"]
+    end
+
+    %% ── Detection pipeline ───────────────────────────
+    subgraph PIPELINE["  5-Layer Detection Pipeline  "]
+        direction LR
+        L1["① Regex Percolator\nES Lucene regexp\n→ Python re PCRE\nvalidation"]
+        L2["② Term Percolator\n64 keyword/phrase\nmatch + match_phrase\nqueries"]
+        L3["③ NER\nd4data/\nbiomedical-ner-all\n(ES ML)"]
+        L4["④ Zero-shot\ndeberta-v3-base-\nmnli-fever-anli\n(ES ML)"]
+        L5["⑤ Q&amp;A\nroberta-base-\nsquad2\n(ES ML)"]
+    end
+
+    %% ── Elasticsearch ────────────────────────────────
+    subgraph ES["  Elasticsearch Serverless  "]
+        direction TB
+        IDX1["dicom-images\nocr_blocks (nested)\nphi_summary · term_evidence\nner_entities · zero_shot_phi_score\nqa_answer"]
+        IDX2["dicom-phi-percolator\n17 regex PHI pattern docs\nSSN · DOB · Phone · MRN\nAccession · Credit card\nAddress · Email · Dates · Names"]
+        IDX3["dicom-phi-terms\n64 keyword/phrase percolator docs\nmatch (DOB, SSN, MRN, ACC, NPI, DEA, DOS)\nmatch_phrase (date of birth,\nsocial security number, …)"]
+        ML["ML Inference API\n_ml/trained_models/{id}/infer\n3 deployed models"]
+    end
+
+    %% ── Frontend ─────────────────────────────────────
+    subgraph FRONTEND["  React 18 + Vite Frontend  "]
+        direction TB
+        UI_LIST["ImageList.jsx\nSidebar with status badges"]
+        UI_VIEW["ImageViewer.jsx\nSVG bounding-box overlays\nOriginal / Redacted / Compare tabs"]
+        UI_DET["DetectionPanel.jsx\nPer-block PHI findings\nKeyword Evidence section\nConfirm &amp; Redact workflow"]
+    end
+
+    %% ── Flow ─────────────────────────────────────────
+    JPEG -->|"ingest_images.py"| IDX1
+    JPEG -->|"POST /process"| OCR
+    OCR -->|"text blocks + bbox"| L1
+    OCR -->|"text blocks + bbox"| L3
+    OCR -->|"text blocks + bbox"| L4
+    OCR -->|"text blocks + bbox"| L5
+    OCR -->|"full OCR text\n+ image_description"| L2
+
+    L1 -->|"regexp query\npercolate"| IDX2
+    L2 -->|"match/match_phrase\npercolate"| IDX3
+    L3 -->|"NER inference"| ML
+    L4 -->|"zero-shot inference"| ML
+    L5 -->|"QA inference"| ML
+
+    IDX2 -->|"ES hits → Python re\nvalidation + missed patterns"| L1
+    IDX3 -->|"scored keyword\nevidence"| L2
+    ML -->|"entity class +\nconfidence"| L3
+    ML -->|"PHI labels +\nscores"| L4
+    ML -->|"extractive\nQA answer"| L5
+
+    L1 -->|"phi_detections"| IDX1
+    L2 -->|"term_evidence"| IDX1
+    L3 -->|"ner_entities"| IDX1
+    L4 -->|"zero_shot_phi_score"| IDX1
+    L5 -->|"qa_answer"| IDX1
+
+    IDX1 -->|"GET /api/images/{id}"| API
+    API -->|"JSON results"| UI_VIEW
+    API -->|"image list"| UI_LIST
+    UI_DET -->|"POST /confirm\nselected blocks"| API
+    API -->|"confirmed blocks"| PIL
+    PIL -->|"redacted JPEG"| IDX1
+
+    UI_VIEW --- UI_LIST
+    UI_VIEW --- UI_DET
+
+    %% ── Styles ───────────────────────────────────────
+    classDef input     fill:#1a2744,stroke:#58a6ff,color:#79c0ff
+    classDef backend   fill:#1f2937,stroke:#30363d,color:#e6edf3
+    classDef layer1    fill:#1a2f2a,stroke:#39d0b5,color:#39d0b5
+    classDef layer2    fill:#1a2f2a,stroke:#39d0b5,color:#39d0b5
+    classDef layer3    fill:#22183a,stroke:#c084fc,color:#c084fc
+    classDef layer4    fill:#22183a,stroke:#c084fc,color:#c084fc
+    classDef layer5    fill:#22183a,stroke:#c084fc,color:#c084fc
+    classDef es_idx    fill:#1a2030,stroke:#58a6ff,color:#79c0ff
+    classDef es_ml     fill:#22183a,stroke:#c084fc,color:#c084fc
+    classDef frontend  fill:#1f2714,stroke:#3fb950,color:#3fb950
+    classDef redact    fill:#2a1f14,stroke:#f0a835,color:#f0a835
+
+    class JPEG input
+    class API,OCR backend
+    class PIL redact
+    class L1,L2 layer1
+    class L3,L4,L5 layer3
+    class IDX1,IDX2,IDX3 es_idx
+    class ML es_ml
+    class UI_LIST,UI_VIEW,UI_DET frontend
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ Section 2: Detection Layers ═══════════════════════════════════ -->
+  <section>
+    <div class="section-label">
+      <h2>Five Detection Layers</h2>
+      <span class="pill pill-teal">Per-Image Pipeline</span>
+    </div>
+
+    <div class="card">
+      <div class="layer-row" style="padding-top:0; border-bottom: 2px solid var(--border); margin-bottom:4px;">
+        <div></div>
+        <div style="font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;">Layer</div>
+        <div style="font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;">What It Catches</div>
+        <div style="font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;">Technology / Model</div>
+      </div>
+
+      <!-- Layer 1 -->
+      <div class="layer-row">
+        <div class="layer-num bg-teal c-teal">1</div>
+        <div>
+          <div class="layer-name c-teal">Regex Percolator</div>
+          <div style="font-size:11px;color:var(--muted);">dicom-phi-percolator</div>
+        </div>
+        <div class="layer-catches">
+          SSN, DOB, phone numbers, MRN, accession numbers, credit card, address, email, dates, names.
+          <br><span style="font-size:11px;">ES Lucene <code style="font-size:10px;color:var(--accent-sky)">regexp</code> (broad) → Python <code style="font-size:10px;color:var(--accent-sky)">re</code> PCRE (precise, catches misses)</span>
+        </div>
+        <div class="layer-tech">
+          <span class="tag">Elasticsearch Percolator</span>
+          <span class="tag">Lucene regexp</span>
+          <span class="tag">Python re (PCRE)</span>
+          <br><span style="font-size:11px;color:var(--muted);">17 pattern docs</span>
+        </div>
+      </div>
+
+      <!-- Layer 2 -->
+      <div class="layer-row">
+        <div class="layer-num bg-teal c-teal">2</div>
+        <div>
+          <div class="layer-name c-teal">Term Percolator</div>
+          <div style="font-size:11px;color:var(--muted);">dicom-phi-terms</div>
+        </div>
+        <div class="layer-catches">
+          PHI indicator abbreviations (DOB, SSN, MRN, ACC, NPI, DEA, DOS) and multi-word phrases
+          ("date of birth", "social security number", "medical record number", …).
+          <br><span style="font-size:11px;">Run against OCR text AND image_description. Returns relevance score.</span>
+        </div>
+        <div class="layer-tech">
+          <span class="tag">ES Percolator</span>
+          <span class="tag">match (single token)</span>
+          <span class="tag">match_phrase</span>
+          <br><span style="font-size:11px;color:var(--muted);">64 keyword/phrase docs</span>
+        </div>
+      </div>
+
+      <!-- Layer 3 -->
+      <div class="layer-row">
+        <div class="layer-num bg-violet c-violet">3</div>
+        <div>
+          <div class="layer-name c-violet">Biomedical NER</div>
+          <div style="font-size:11px;color:var(--muted);">ES ML Inference</div>
+        </div>
+        <div class="layer-catches">
+          Named biomedical entities per OCR block — person names, conditions, medications, organizations.
+          Returns entity class + confidence score.
+        </div>
+        <div class="layer-tech">
+          <span class="tag">ES ML Inference API</span>
+          <span class="tag">Eland upload</span>
+          <br><code style="font-size:11px;color:var(--accent-sky)">d4data/biomedical-ner-all</code>
+        </div>
+      </div>
+
+      <!-- Layer 4 -->
+      <div class="layer-row">
+        <div class="layer-num bg-violet c-violet">4</div>
+        <div>
+          <div class="layer-name c-violet">Zero-shot Classification</div>
+          <div style="font-size:11px;color:var(--muted);">ES ML Inference</div>
+        </div>
+        <div class="layer-catches">
+          Semantic classification of each OCR block against PHI/PII labels: PHI, PII, Patient Name,
+          Date of Birth, Medical Record, Clinical Data, Sensitive.
+        </div>
+        <div class="layer-tech">
+          <span class="tag">ES ML Inference API</span>
+          <span class="tag">Eland upload</span>
+          <br><code style="font-size:11px;color:var(--accent-sky)">moritzlaurer/deberta-v3-base-mnli-fever-anli</code>
+        </div>
+      </div>
+
+      <!-- Layer 5 -->
+      <div class="layer-row">
+        <div class="layer-num bg-violet c-violet">5</div>
+        <div>
+          <div class="layer-name c-violet">Extractive Q&amp;A</div>
+          <div style="font-size:11px;color:var(--muted);">ES ML Inference</div>
+        </div>
+        <div class="layer-catches">
+          Answers "What PHI/PII is present in this text?" for each OCR block.
+          Returns span of extracted PHI text.
+        </div>
+        <div class="layer-tech">
+          <span class="tag">ES ML Inference API</span>
+          <span class="tag">Eland upload</span>
+          <br><code style="font-size:11px;color:var(--accent-sky)">deepset/roberta-base-squad2</code>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ Section 3: Elasticsearch Features ════════════════════════════ -->
+  <section>
+    <div class="section-label">
+      <h2>Elasticsearch Features Used</h2>
+      <span class="pill pill-teal">ES Serverless</span>
+    </div>
+
+    <div class="card">
+      <div class="es-grid">
+
+        <div class="es-feature">
+          <h4>Percolator — Regex</h4>
+          <p>17 PHI regex patterns stored as Lucene <code style="font-size:11px">regexp</code> queries in the percolator index.
+          Incoming OCR block text is matched against all patterns simultaneously.</p>
+          <div class="sub">dicom-phi-percolator</div>
+        </div>
+
+        <div class="es-feature">
+          <h4>Percolator — Terms</h4>
+          <p>64 keyword/phrase queries using <code style="font-size:11px">match</code> (single tokens) and
+          <code style="font-size:11px">match_phrase</code> (multi-word). ES returns a relevance score per match.</p>
+          <div class="sub">dicom-phi-terms</div>
+        </div>
+
+        <div class="es-feature">
+          <h4>ML Inference — NER</h4>
+          <p>Biomedical NER model deployed via Eland. Called per OCR block via the
+          <code style="font-size:11px">_ml/trained_models/{id}/infer</code> API.</p>
+          <div class="sub">d4data__biomedical-ner-all</div>
+        </div>
+
+        <div class="es-feature">
+          <h4>ML Inference — Zero-shot</h4>
+          <p>DeBERTa-based zero-shot classification. Classifies each OCR block against 7 PHI/PII label candidates
+          without task-specific fine-tuning.</p>
+          <div class="sub">moritzlaurer__deberta-v3-base-mnli</div>
+        </div>
+
+        <div class="es-feature">
+          <h4>ML Inference — Q&amp;A</h4>
+          <p>Extractive Q&amp;A model answers "What PHI/PII is present?" for each text block,
+          returning the span of identified PHI.</p>
+          <div class="sub">deepset__roberta-base-squad2</div>
+        </div>
+
+        <div class="es-feature">
+          <h4>Nested Documents</h4>
+          <p>Each image document stores OCR blocks as nested objects, preserving per-block
+          phi_detections, ner_entities, zero_shot scores, and QA answers independently.</p>
+          <div class="sub">ocr_blocks (nested type)</div>
+        </div>
+
+        <div class="es-feature">
+          <h4>rank_features</h4>
+          <p>NER entity confidence scores stored as <code style="font-size:11px">rank_features</code> field,
+          enabling relevance-based ranking of entity signal strength.</p>
+          <div class="sub">ner_entities field mapping</div>
+        </div>
+
+        <div class="es-feature">
+          <h4>Keyword / Text Mapping</h4>
+          <p>Image index uses <code style="font-size:11px">keyword</code> fields for exact-match
+          lookups (phi_summary.sources, matched_labels) and <code style="font-size:11px">text</code>
+          for full-text search on OCR content.</p>
+          <div class="sub">dicom-images mapping</div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ Section 4: ES Indices Detail ═════════════════════════════════ -->
+  <section>
+    <div class="section-label">
+      <h2>Elasticsearch Indices</h2>
+      <span class="pill pill-blue">3 Indices</span>
+    </div>
+
+    <div class="index-cards">
+
+      <div class="index-card" style="border-top-color: var(--accent-blue);">
+        <h4 class="c-blue">dicom-images</h4>
+        <ul>
+          <li>One doc per JPEG image</li>
+          <li>Nested <code class="mono" style="font-size:11px">ocr_blocks</code> array (text, x, y, w, h, confidence)</li>
+          <li>Per-block: <code class="mono" style="font-size:11px">phi_detections</code>, <code class="mono" style="font-size:11px">ner_entities</code></li>
+          <li>Per-block: <code class="mono" style="font-size:11px">zero_shot_phi_score</code>, <code class="mono" style="font-size:11px">qa_answer</code></li>
+          <li>Top-level: <code class="mono" style="font-size:11px">phi_summary</code> (detected bool, sources list, matched_labels)</li>
+          <li>Top-level: <code class="mono" style="font-size:11px">term_evidence</code> (ocr_hits, description_hits)</li>
+          <li>Top-level: <code class="mono" style="font-size:11px">image_description</code> field</li>
+          <li>Paths to original + redacted JPEG files</li>
+        </ul>
+      </div>
+
+      <div class="index-card" style="border-top-color: var(--accent-teal);">
+        <h4 class="c-teal">dicom-phi-percolator</h4>
+        <ul>
+          <li>17 PHI regex pattern documents</li>
+          <li>Each doc: Lucene <code class="mono" style="font-size:11px">regexp</code> query + PCRE pattern</li>
+          <li>Patterns: SSN, DOB, phone, MRN, accession</li>
+          <li>Patterns: credit card, address, email, dates</li>
+          <li>Patterns: name patterns, NPI numbers, DEA</li>
+          <li>ES matches fast (Lucene), Python validates precisely</li>
+          <li>Python <code class="mono" style="font-size:11px">re</code> eliminates false positives AND catches ES misses</li>
+        </ul>
+      </div>
+
+      <div class="index-card" style="border-top-color: var(--accent-amber);">
+        <h4 class="c-amber">dicom-phi-terms</h4>
+        <ul>
+          <li>64 keyword/phrase percolator documents</li>
+          <li><code class="mono" style="font-size:11px">match</code>: DOB, SSN, MRN, ACC, NPI, DEA, DOS</li>
+          <li><code class="mono" style="font-size:11px">match_phrase</code>: "date of birth", "social security number"</li>
+          <li><code class="mono" style="font-size:11px">match_phrase</code>: "medical record number", "patient name", …</li>
+          <li>Run against full OCR text concatenation</li>
+          <li>Run again against <code class="mono" style="font-size:11px">image_description</code></li>
+          <li>ES relevance score = signal strength of PHI evidence</li>
+        </ul>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ══ Section 5: Data flow detail ══════════════════════════════════ -->
+  <section style="margin-top:32px;">
+    <div class="section-label">
+      <h2>End-to-End Data Flow</h2>
+      <span class="pill pill-amber">Step by Step</span>
+    </div>
+
+    <div class="two-col">
+
+      <!-- Ingest + process -->
+      <div class="card">
+        <h3 style="font-size:14px;font-weight:600;color:var(--muted);margin-bottom:18px;text-transform:uppercase;letter-spacing:.5px;">Detection Run (POST /process)</h3>
+        <div class="flow-steps">
+
+          <div class="flow-step">
+            <div class="step-dot bg-amber c-amber">1</div>
+            <div class="step-body">
+              <h4>Image Loaded</h4>
+              <p>JPEG fetched from disk. EasyOCR runs and returns an array of text blocks,
+              each with bounding box coordinates (x, y, w, h) and confidence score.</p>
+              <div class="code">ocr.py → EasyOCR</div>
+            </div>
+          </div>
+
+          <div class="flow-step">
+            <div class="step-dot bg-teal c-teal">2</div>
+            <div class="step-body">
+              <h4>Regex Percolation (per block)</h4>
+              <p>Each OCR block text is percolated against dicom-phi-percolator.
+              ES Lucene regexp fires fast; Python re then validates each hit and re-runs
+              PCRE to catch patterns the Lucene conversion missed.</p>
+              <div class="code">es_client.py → percolate() → IDX: dicom-phi-percolator</div>
+            </div>
+          </div>
+
+          <div class="flow-step">
+            <div class="step-dot bg-teal c-teal">3</div>
+            <div class="step-body">
+              <h4>Term Percolation (full text + description)</h4>
+              <p>Concatenated OCR text is percolated against dicom-phi-terms (match + match_phrase).
+              Same percolation runs against the image_description field. ES returns scored evidence.</p>
+              <div class="code">es_client.py → percolate_terms() → IDX: dicom-phi-terms</div>
+            </div>
+          </div>
+
+          <div class="flow-step">
+            <div class="step-dot bg-violet c-violet">4</div>
+            <div class="step-body">
+              <h4>ML Inference (per block)</h4>
+              <p>Each OCR block is sent to three ES ML models: NER returns entity class + confidence;
+              zero-shot returns PHI/PII label scores; Q&amp;A extracts the PHI span.</p>
+              <div class="code">es_client.py → _ml/trained_models/{id}/infer</div>
+            </div>
+          </div>
+
+          <div class="flow-step">
+            <div class="step-dot bg-blue c-blue">5</div>
+            <div class="step-body">
+              <h4>Results Aggregated &amp; Stored</h4>
+              <p>phi_summary computed (detected bool, sources list, matched_labels array).
+              Full document with nested ocr_blocks indexed into dicom-images.</p>
+              <div class="code">pipeline.py → es_client.index() → IDX: dicom-images</div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Review + redact -->
+      <div class="card">
+        <h3 style="font-size:14px;font-weight:600;color:var(--muted);margin-bottom:18px;text-transform:uppercase;letter-spacing:.5px;">Review &amp; Redaction (UI → POST /confirm)</h3>
+        <div class="flow-steps">
+
+          <div class="flow-step">
+            <div class="step-dot bg-green c-green">1</div>
+            <div class="step-body">
+              <h4>Results Rendered in UI</h4>
+              <p>React fetches the image document. ImageViewer.jsx draws SVG bounding-box overlays
+              color-coded by detection source. Three tabs: Original, Redacted, Compare.</p>
+              <div class="code">App.jsx → ImageViewer.jsx (SVG overlay)</div>
+            </div>
+          </div>
+
+          <div class="flow-step">
+            <div class="step-dot bg-green c-green">2</div>
+            <div class="step-body">
+              <h4>Detection Panel Reviewed</h4>
+              <p>DetectionPanel.jsx shows per-block findings: regex patterns matched, NER entities,
+              zero-shot scores, Q&amp;A answer. Keyword Evidence section shows term percolator hits
+              with relevance scores from both OCR text and image description.</p>
+              <div class="code">DetectionPanel.jsx</div>
+            </div>
+          </div>
+
+          <div class="flow-step">
+            <div class="step-dot bg-amber c-amber">3</div>
+            <div class="step-body">
+              <h4>User Selects Blocks</h4>
+              <p>Clinician checks the OCR blocks they agree contain PHI.
+              Confirm &amp; Redact button becomes active.</p>
+              <div class="code">DetectionPanel.jsx → checkbox state</div>
+            </div>
+          </div>
+
+          <div class="flow-step">
+            <div class="step-dot bg-rose c-rose">4</div>
+            <div class="step-body">
+              <h4>Redaction Applied</h4>
+              <p>POST /confirm sends selected block coordinates to FastAPI.
+              Pillow draws filled black rectangles over each confirmed block region.
+              Redacted JPEG saved to disk and path stored in dicom-images.</p>
+              <div class="code">redaction.py → Pillow → ImageDraw.rectangle()</div>
+            </div>
+          </div>
+
+          <div class="flow-step">
+            <div class="step-dot bg-green c-green">5</div>
+            <div class="step-body">
+              <h4>Redacted Image Served</h4>
+              <p>Redacted tab and Compare view load via GET /api/images/{id}/redacted-file.
+              User can download the final redacted JPEG.</p>
+              <div class="code">GET /api/images/{id}/redacted-file</div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ══ Section 6: Technology Summary Table ══════════════════════════ -->
+  <section>
+    <div class="section-label">
+      <h2>Technology Summary</h2>
+      <span class="pill pill-violet">Full Stack</span>
+    </div>
+
+    <div class="card" style="padding: 0; overflow: hidden;">
+      <table>
+        <thead>
+          <tr>
+            <th>Technology</th>
+            <th>Role</th>
+            <th>Specific Features / Capabilities Used</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>React 18</strong> + Vite</td>
+            <td>Frontend SPA</td>
+            <td>
+              SVG bounding-box overlays on images, tab-based views (Original/Redacted/Compare),
+              checkbox-driven redaction confirmation workflow
+            </td>
+          </tr>
+          <tr>
+            <td><strong>Python FastAPI</strong> + uvicorn</td>
+            <td>Backend API (port 8000)</td>
+            <td>
+              REST endpoints for image listing, processing pipeline trigger, confirm/redact.
+              Serves React SPA static files in production. Async route handlers.
+            </td>
+          </tr>
+          <tr>
+            <td><strong>EasyOCR</strong></td>
+            <td>Text extraction</td>
+            <td>
+              Extracts text + bounding boxes (x, y, w, h, confidence) per text block from JPEG.
+              PyTorch-based; supports GPU acceleration.
+            </td>
+          </tr>
+          <tr>
+            <td><strong>Pillow</strong></td>
+            <td>Image redaction</td>
+            <td>
+              <code class="mono">ImageDraw.rectangle()</code> draws filled black rectangles
+              over confirmed PHI bounding boxes. Saves redacted JPEG to disk.
+            </td>
+          </tr>
+          <tr>
+            <td><strong>Elasticsearch Serverless</strong></td>
+            <td>Storage + ML + pattern matching</td>
+            <td>
+              Percolator (regexp + match/match_phrase), ML Inference API, Nested documents,
+              rank_features, keyword/text field mapping. Cloud-hosted serverless deployment.
+            </td>
+          </tr>
+          <tr>
+            <td><strong>ES Percolator (regex)</strong></td>
+            <td>Pattern-based PHI detection</td>
+            <td>
+              17 Lucene <code class="mono">regexp</code> queries stored as percolator docs.
+              Python <code class="mono">re</code> PCRE post-validates ES hits and catches misses.
+            </td>
+          </tr>
+          <tr>
+            <td><strong>ES Percolator (terms)</strong></td>
+            <td>Keyword/phrase PHI signals</td>
+            <td>
+              64 <code class="mono">match</code> + <code class="mono">match_phrase</code> percolator docs.
+              Relevance-scored. Run against OCR text AND image description separately.
+            </td>
+          </tr>
+          <tr>
+            <td><strong>d4data/biomedical-ner-all</strong></td>
+            <td>Biomedical Named Entity Recognition</td>
+            <td>
+              HuggingFace model uploaded via Eland. Called via ES ML Inference API per OCR block.
+              Returns entity class + confidence score.
+            </td>
+          </tr>
+          <tr>
+            <td><strong>deberta-v3-base-mnli-fever-anli</strong></td>
+            <td>Zero-shot PHI/PII classification</td>
+            <td>
+              Classifies OCR blocks against 7 candidate labels (PHI, PII, Patient Name, Date of Birth,
+              Medical Record, Clinical Data, Sensitive) without fine-tuning.
+            </td>
+          </tr>
+          <tr>
+            <td><strong>roberta-base-squad2</strong></td>
+            <td>Extractive Q&amp;A PHI extraction</td>
+            <td>
+              Answers "What PHI/PII is present in this text?" per OCR block.
+              Returns extracted span of PHI text.
+            </td>
+          </tr>
+          <tr>
+            <td><strong>Eland</strong></td>
+            <td>ML model upload to Elasticsearch</td>
+            <td>
+              <code class="mono">eland_import_hub_model</code> CLI uploads HuggingFace models
+              to ES ML. One-time setup per model. Supports NER, zero_shot_classification task types.
+            </td>
+          </tr>
+          <tr>
+            <td><strong>Python re</strong> (PCRE)</td>
+            <td>Regex validation &amp; fallback</td>
+            <td>
+              Post-processes ES Lucene regexp hits to eliminate false positives from Lucene simplifications.
+              Also runs independently to catch PHI patterns the Lucene conversion missed.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <span>DICOM PHI Detection — Architecture Reference</span>
+  <span style="font-family:monospace;font-size:11px;">dicom-phi-detection / architecture.html</span>
+</footer>
+
+<script>
+  mermaid.initialize({
+    startOnLoad: true,
+    theme: 'dark',
+    flowchart: {
+      curve: 'basis',
+      nodeSpacing: 40,
+      rankSpacing: 60,
+      htmlLabels: true,
+      useMaxWidth: true,
+    },
+    themeVariables: {
+      background:         '#1f2937',
+      mainBkg:            '#1f2937',
+      nodeBorder:         '#30363d',
+      lineColor:          '#58a6ff',
+      fontFamily:         '-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif',
+      fontSize:           '13px',
+      clusterBkg:         '#161b22',
+      clusterBorder:      '#30363d',
+      titleColor:         '#e6edf3',
+      edgeLabelBackground:'#0d1117',
+      primaryColor:       '#1f2937',
+      primaryTextColor:   '#e6edf3',
+      primaryBorderColor: '#30363d',
+      secondaryColor:     '#161b22',
+      tertiaryColor:      '#0d1117',
+    }
+  });
+</script>
+</body>
+</html>
