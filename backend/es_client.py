@@ -155,7 +155,8 @@ def run_ner(es: Elasticsearch, text: str) -> dict:
         entities = results[0].get("entities", [])
         out = {}
         for ent in entities:
-            key = f"{ent.get('class_name', 'UNKNOWN')}_{ent.get('entity', '').replace(' ', '_')}"
+            safe_entity = re.sub(r"[.\s]+", "_", ent.get("entity", "")).strip("_") or "unknown"
+            key = f"{ent.get('class_name', 'UNKNOWN')}_{safe_entity}"
             score = float(ent.get("class_probability", 0))
             if key not in out or out[key] < score:
                 out[key] = score

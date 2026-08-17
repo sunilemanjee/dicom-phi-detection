@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(source venv/bin/activate && python scripts/jina_vlm_extract.py*)"
+    ]
+  }
+}
