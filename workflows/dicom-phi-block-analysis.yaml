@@ -1,0 +1,100 @@
+id: dicom-phi-block-analysis
+name: DICOM PHI Block Analysis
+description: Run PHI detection on a single OCR text block from a DICOM image
+
+triggers:
+  - type: manual
+
+inputs:
+  group_id:
+    type: string
+  block_index:
+    type: number
+  block_text:
+    type: string
+  doc_id:
+    type: string
+
+steps:
+  - name: percolate_regex
+    type: elasticsearch.request
+    on-failure:
+      continue: true
+    with:
+      method: POST
+      path: /dicom-phi-percolator/_search
+      body:
+        query:
+          percolate:
+            field: query
+            document:
+              percolate_text: "{{ inputs.block_text }}"
+        _source:
+          - label
+          - category
+          - severity
+        size: 50
+
+  - name: run_ner
+    type: elasticsearch.request
+    on-failure:
+      continue: true
+    with:
+      method: POST
+      path: /_ml/trained_models/d4data__biomedical-ner-all/_infer
+      body:
+        docs:
+          - text_field: "{{ inputs.block_text }}"
+
+  - name: run_zero_shot
+    type: elasticsearch.request
+    on-failure:
+      continue: true
+    with:
+      method: POST
+      path: /_ml/trained_models/moritzlaurer__deberta-v3-base-mnli-fever-anli/_infer
+      body:
+        docs:
+          - text_field: "{{ inputs.block_text }}"
+        inference_config:
+          zero_shot_classification:
+            labels:
+              - PHI
+              - PII
+              - Patient Name
+              - Date of Birth
+              - Medical Record
+              - Clinical Data
+              - Sensitive
+
+  - name: run_qa
+    type: elasticsearch.request
+    on-failure:
+      continue: true
+    with:
+      method: POST
+      path: /_ml/trained_models/deepset__electra-base-squad2/_infer
+      body:
+        docs:
+          - text_field: "{{ inputs.block_text }}"
+        inference_config:
+          question_answering:
+            question: "What PHI or PII information such as patient name, date of birth, social security number, or medical record number is present in this text?"
+
+  - name: index_result
+    type: elasticsearch.index
+    on-failure:
+      continue: true
+    with:
+      index: dicom-phi-blocks
+      id: "{{ inputs.group_id }}_{{ inputs.block_index }}"
+      document:
+        group_id: "{{ inputs.group_id }}"
+        block_index: "{{ inputs.block_index }}"
+        block_text: "{{ inputs.block_text }}"
+        doc_id: "{{ inputs.doc_id }}"
+        regex_matches: "{{ steps.percolate_regex.output.hits.hits | json }}"
+        ner_entities: "{{ steps.run_ner.output.inference_results | json }}"
+        zero_shot_scores: "{{ steps.run_zero_shot.output.inference_results | json }}"
+        qa_answer: "{{ steps.run_qa.output.inference_results[0].predicted_value }}"
+        qa_score: "{{ steps.run_qa.output.inference_results[0].prediction_probability }}"

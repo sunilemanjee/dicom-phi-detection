@@ -295,6 +295,16 @@ def reset_demo():
         es.update(index=DICOM_INDEX, id=hit["_id"], body={"doc": reset_fields})
         updated += 1
 
+    # Clear all dicom-phi-blocks — rebuilt on next process run
+    try:
+        es.delete_by_query(
+            index="dicom-phi-blocks",
+            body={"query": {"match_all": {}}},
+            ignore_unavailable=True,
+        )
+    except Exception:
+        pass
+
     return {"reset": True, "files_deleted": deleted_files, "docs_reset": updated}
 
 
