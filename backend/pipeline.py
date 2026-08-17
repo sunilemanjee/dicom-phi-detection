@@ -12,6 +12,7 @@ Bounding boxes (x, y, w, h, confidence) come from OCR and are preserved per bloc
 from __future__ import annotations
 import os
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from elasticsearch import Elasticsearch
 from ocr import extract_text_blocks
@@ -50,38 +51,43 @@ def process_image(es: Elasticsearch, doc_id: str, doc: dict) -> dict:
     # ── 1. OCR ─────────────────────────────────────────────────────────────────
     raw_blocks = extract_text_blocks(img_path)
 
-    enriched_blocks: list[dict] = []
     all_matched_labels: set[str] = set()
     all_sources: set[str] = set()
     total_detections = 0
 
-    # ── 2. Per-block ML (mirrors results to dicom-phi-blocks) ─────────────────
-    for block_index, block in enumerate(raw_blocks):
-        block_text = block["text"]
-
-        ml_result = execute_block_workflow(
+    # ── 2. Per-block ML — all blocks in parallel ───────────────────────────────
+    def _run_block(args):
+        block_index, block = args
+        return block_index, execute_block_workflow(
             es=es,
             kibana_url=kibana_url,
             api_key=api_key,
             group_id=group_id,
             block_index=block_index,
-            block_text=block_text,
+            block_text=block["text"],
             doc_id=doc_id,
         )
 
+    ml_results: list[dict | None] = [None] * len(raw_blocks)
+    with ThreadPoolExecutor(max_workers=min(len(raw_blocks), 16)) as pool:
+        futures = {pool.submit(_run_block, (i, b)): i for i, b in enumerate(raw_blocks)}
+        for future in as_completed(futures):
+            block_index, ml_result = future.result()
+            ml_results[block_index] = ml_result
+
+    enriched_blocks: list[dict] = []
+    for block_index, (block, ml_result) in enumerate(zip(raw_blocks, ml_results)):
         phi_detections: list[dict] = ml_result["phi_detections"]
         zero_shot_phi_score: float = ml_result["zero_shot_phi_score"]
         qa_answer: str = ml_result["qa_answer"]
         qa_score: float = ml_result["qa_score"]
 
-        # Accumulate summary signals from detections
         for det in phi_detections:
             all_sources.add(det["source"])
             all_matched_labels.add(det["label"])
 
         total_detections += len(phi_detections)
 
-        # Preserve all OCR fields (text, confidence, x, y, w, h) and append ML output
         enriched_blocks.append({
             **block,
             "phi_detections": phi_detections,
