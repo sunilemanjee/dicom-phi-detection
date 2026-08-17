@@ -31,8 +31,6 @@ Thumbs.db
 # DICOM files (large binary — source images in data/test/jpeg are kept)
 *.dcm
 
-# Claude Code generated tooling
-workflows/
 
 # IDE
 .vscode/

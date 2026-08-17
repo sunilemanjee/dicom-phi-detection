@@ -1,0 +1,28 @@
+{
+  "mappings": {
+    "properties": {
+      "group_id": {
+        "type": "text",
+        "fields": { "keyword": { "type": "keyword", "ignore_above": 256 } }
+      },
+      "block_index": {
+        "type": "text",
+        "fields": { "keyword": { "type": "keyword", "ignore_above": 256 } }
+      },
+      "block_text": {
+        "type": "text",
+        "fields": { "keyword": { "type": "keyword", "ignore_above": 256 } }
+      },
+      "doc_id": {
+        "type": "text",
+        "fields": { "keyword": { "type": "keyword", "ignore_above": 256 } }
+      },
+      "complete": { "type": "boolean" },
+      "regex_matches": { "type": "text" },
+      "ner_entities": { "type": "text" },
+      "zero_shot_scores": { "type": "text" },
+      "qa_answer": { "type": "text" },
+      "qa_score": { "type": "text" }
+    }
+  }
+}

@@ -1,0 +1,109 @@
+version: "1"
+name: DICOM PHI ML Step Test
+enabled: true
+triggers:
+  - type: manual
+    inputs:
+      properties:
+        text:
+          type: string
+          description: Text to test PHI detection on
+      required:
+        - text
+
+steps:
+  - name: regex_percolate
+    type: elasticsearch.request
+    with:
+      method: POST
+      path: /dicom-phi-percolator/_search
+      body:
+        query:
+          percolate:
+            field: query
+            document:
+              percolate_text: "{{ inputs.text }}"
+        _source:
+          - label
+          - category
+          - severity
+        size: 20
+    on-failure:
+      continue: true
+
+  - name: term_percolate
+    type: elasticsearch.request
+    with:
+      method: POST
+      path: /dicom-phi-terms/_search
+      body:
+        query:
+          percolate:
+            field: query
+            document:
+              terms_text: "{{ inputs.text }}"
+        _source:
+          - term
+          - label
+          - category
+          - severity
+        size: 20
+    on-failure:
+      continue: true
+
+  - name: ner
+    type: elasticsearch.request
+    with:
+      method: POST
+      path: /_ml/trained_models/d4data__biomedical-ner-all/_infer
+      body:
+        docs:
+          - text_field: "{{ inputs.text }}"
+    on-failure:
+      continue: true
+
+  - name: zero_shot
+    type: elasticsearch.request
+    with:
+      method: POST
+      path: /_ml/trained_models/moritzlaurer__deberta-v3-base-mnli-fever-anli/_infer
+      body:
+        docs:
+          - text_field: "{{ inputs.text }}"
+        inference_config:
+          zero_shot_classification:
+            labels:
+              - PHI
+              - PII
+              - Patient Name
+              - Date of Birth
+              - Medical Record
+              - Clinical Data
+              - Sensitive
+    on-failure:
+      continue: true
+
+  - name: qa_model
+    type: elasticsearch.request
+    with:
+      method: POST
+      path: /_ml/trained_models/deepset__electra-base-squad2/_infer
+      body:
+        docs:
+          - text_field: "{{ inputs.text }}"
+        inference_config:
+          question_answering:
+            question: "What PHI or PII information such as patient name, date of birth, social security number, or medical record number is present in this text?"
+    on-failure:
+      continue: true
+
+  - name: output
+    type: workflow.output
+    with:
+      regex_hits: "{{ steps.regex_percolate.output.hits.total.value | default: 0 }}"
+      regex_labels: "{{ steps.regex_percolate.output.hits.hits | map: '_source.label' | join: ', ' }}"
+      term_hits: "{{ steps.term_percolate.output.hits.total.value | default: 0 }}"
+      ner_entities: "{{ steps.ner.output.inference_results[0].entities | default: '[]' | json }}"
+      zero_shot_top: "{{ steps.zero_shot.output.inference_results[0].top_classes | default: '[]' | json }}"
+      qa_answer: "{{ steps.qa_model.output.inference_results[0].predicted_value | default: '' }}"
+      qa_score: "{{ steps.qa_model.output.inference_results[0].prediction_probability | default: 0 }}"

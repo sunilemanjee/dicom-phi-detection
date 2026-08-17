@@ -1,0 +1,65 @@
+{
+  "mappings": {
+    "properties": {
+      "batch_id": { "type": "keyword" },
+      "contains_phi": { "type": "boolean" },
+      "file_name": { "type": "keyword" },
+      "image_description": {
+        "type": "text",
+        "fields": { "keyword": { "type": "keyword", "ignore_above": 512 } }
+      },
+      "image_url": { "type": "keyword", "index": false },
+      "named_entity_output": { "type": "rank_features" },
+      "ocr_text": { "type": "text" },
+      "processed": { "type": "boolean" },
+      "redacted": { "type": "boolean" },
+      "redacted_block_indices": { "type": "long" },
+      "user_confirmed": { "type": "boolean" },
+      "workflow_processed": { "type": "boolean" },
+      "ocr_blocks": {
+        "type": "nested",
+        "properties": {
+          "text": {
+            "type": "text",
+            "fields": { "keyword": { "type": "keyword", "ignore_above": 256 } }
+          },
+          "confidence": { "type": "float" },
+          "x": { "type": "integer" },
+          "y": { "type": "integer" },
+          "w": { "type": "integer" },
+          "h": { "type": "integer" },
+          "qa_answer": { "type": "keyword" },
+          "qa_score": { "type": "float" },
+          "zero_shot_phi_score": { "type": "float" },
+          "ner_entities": { "type": "rank_features" },
+          "phi_detections": {
+            "type": "nested",
+            "properties": {
+              "label": { "type": "keyword" },
+              "severity": { "type": "keyword" },
+              "source": { "type": "keyword" },
+              "category": { "type": "keyword" },
+              "description": { "type": "text" }
+            }
+          }
+        }
+      },
+      "phi_summary": {
+        "properties": {
+          "detected": { "type": "boolean" },
+          "detection_count": { "type": "integer" },
+          "matched_labels": { "type": "keyword" },
+          "sources": { "type": "keyword" }
+        }
+      },
+      "term_evidence": {
+        "properties": {
+          "complete": { "type": "boolean" },
+          "ocr_hits_json": { "type": "text" },
+          "description_hits_json": { "type": "text" },
+          "regex_hits_json": { "type": "text" }
+        }
+      }
+    }
+  }
+}

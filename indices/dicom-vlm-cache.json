@@ -1,0 +1,10 @@
+{
+  "mappings": {
+    "properties": {
+      "doc_id": { "type": "keyword" },
+      "question": { "type": "keyword" },
+      "answer": { "type": "text", "index": false },
+      "created_at": { "type": "date" }
+    }
+  }
+}

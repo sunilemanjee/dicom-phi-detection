@@ -1,0 +1,16 @@
+{
+  "mappings": {
+    "properties": {
+      "query": { "type": "percolator" },
+      "label": { "type": "keyword" },
+      "category": { "type": "keyword" },
+      "severity": { "type": "keyword" },
+      "description": { "type": "text" },
+      "original_pattern": {
+        "type": "text",
+        "fields": { "keyword": { "type": "keyword", "ignore_above": 256 } }
+      },
+      "percolate_text": { "type": "keyword" }
+    }
+  }
+}

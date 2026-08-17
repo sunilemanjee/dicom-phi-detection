@@ -1,0 +1,77 @@
+version: "1"
+name: DICOM PHI Pattern Matcher
+enabled: true
+triggers:
+  - type: manual
+    inputs:
+      properties:
+        text:
+          type: string
+          description: The text to test against all DICOM PHI regex patterns
+      required:
+        - text
+steps:
+  - name: fetch_patterns
+    type: elasticsearch.search
+    with:
+      query:
+        match_all: {}
+      size: 20
+      index: dicom-phi-patterns
+
+  - name: test_patterns
+    type: foreach
+    foreach: "{{ steps.fetch_patterns.output.hits.hits }}"
+    steps:
+      - name: regex_test
+        type: data.regexExtract
+        with:
+          pattern: "{{ foreach.item._source.pattern }}"
+          fields:
+            hit: $0
+        source: "{{ inputs.text }}"
+        errorIfNoMatch: false
+      - name: record_result
+        type: data.set
+        with:
+          label: "{{ foreach.item._source.label }}"
+          pattern: "{{ foreach.item._source.pattern }}"
+          category: "{{ foreach.item._source.category }}"
+          severity: "{{ foreach.item._source.severity }}"
+          description: "{{ foreach.item._source.description }}"
+          matched: "{%- if steps.regex_test.output.hit != blank -%}true{%- else -%}false{%- endif -%}"
+
+  - name: matched_patterns
+    type: data.filter
+    with:
+      condition: 'item.matched: "true"'
+    items: "{{ steps.test_patterns.output.results }}"
+
+  - name: display_matches
+    type: console
+    with:
+      message: |
+        ========================================
+        DICOM PHI Pattern Match Results
+        ========================================
+        Input text : {{ inputs.text }}
+
+        Patterns checked : {{ steps.fetch_patterns.output.hits.total.value }}
+        Patterns matched : {{ steps.matched_patterns.output | size }}
+        {%- if steps.matched_patterns.output == empty %}
+
+        ✅ No PHI patterns matched the provided text.
+        {%- else %}
+
+        🚨 Matched PHI Patterns:
+        {%- for match in steps.matched_patterns.output %}
+
+        [{{ forloop.index }}] {{ match.label }}
+             Pattern  : {{ match.pattern }}
+             Category : {{ match.category }}
+             Severity : {{ match.severity }}
+             Desc     : {{ match.description }}
+        {%- endfor %}
+        {%- endif %}
+
+        ========================================

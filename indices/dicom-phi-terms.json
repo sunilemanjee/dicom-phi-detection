@@ -1,0 +1,12 @@
+{
+  "mappings": {
+    "properties": {
+      "query": { "type": "percolator" },
+      "term": { "type": "keyword" },
+      "label": { "type": "keyword" },
+      "category": { "type": "keyword" },
+      "severity": { "type": "keyword" },
+      "terms_text": { "type": "text" }
+    }
+  }
+}

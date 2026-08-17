@@ -2,11 +2,12 @@
 Full OCR + PHI detection pipeline for a single image.
 
 Orchestrates:
-  OCR → ES ML inference per block → percolate_terms → ES update.
+  OCR → (percolate workflow + block ML workflows in parallel) → poll results → ES update.
 
-workflow_client.execute_block_workflow() runs per-block ML (regex/NER/zero-shot/QA)
-via the ES API and mirrors raw results to dicom-phi-blocks (analytics layer).
-Term percolation against dicom-phi-terms runs here in Python.
+Block ML (regex/NER/zero-shot/QA) runs via Kibana workflow dicom-phi-block-analysis,
+all blocks dispatched concurrently via ThreadPoolExecutor.
+Term percolation runs via Kibana workflow dicom-phi-percolate (fire-and-forget),
+which writes term_evidence directly to dicom-images; pipeline polls for it.
 Bounding boxes (x, y, w, h, confidence) come from OCR and are preserved per block.
 """
 from __future__ import annotations
@@ -16,11 +17,8 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from elasticsearch import Elasticsearch
 from ocr import extract_text_blocks
-from es_client import (
-    percolate_terms,
-    update_image_doc,
-)
-from workflow_client import execute_block_workflow
+from es_client import update_image_doc
+from workflow_client import execute_block_workflow, trigger_percolate_workflow, poll_term_evidence
 
 IMAGE_BASE = Path(__file__).parent.parent / "data" / "test" / "jpeg"
 TERM_SCORE_MED = 1.5
@@ -50,6 +48,17 @@ def process_image(es: Elasticsearch, doc_id: str, doc: dict) -> dict:
 
     # ── 1. OCR ─────────────────────────────────────────────────────────────────
     raw_blocks = extract_text_blocks(img_path)
+    ocr_text = " | ".join(b["text"] for b in raw_blocks)
+    image_description = doc.get("image_description", "")
+
+    # ── 2a. Trigger percolate workflow early (runs concurrently with block ML) ─
+    trigger_percolate_workflow(
+        kibana_url=kibana_url,
+        api_key=api_key,
+        doc_id=doc_id,
+        ocr_text=ocr_text,
+        image_description=image_description,
+    )
 
     all_matched_labels: set[str] = set()
     all_sources: set[str] = set()
@@ -96,28 +105,24 @@ def process_image(es: Elasticsearch, doc_id: str, doc: dict) -> dict:
             "qa_score": qa_score,
         })
 
-    # ── 3. Term percolation against full OCR text (Python-side, not in workflow) ─
-    ocr_text = " | ".join(b["text"] for b in raw_blocks)
-    ocr_term_hits = percolate_terms(es, ocr_text)
+    # ── 3. Poll for term_evidence written by percolate workflow ────────────────
+    term_evidence = poll_term_evidence(es, doc_id)
+    ocr_term_hits = term_evidence.get("ocr_hits", [])
+    desc_term_hits = term_evidence.get("description_hits", [])
+
     if ocr_term_hits:
         all_sources.add("terms")
 
-    # ── 4. Term percolation against image_description ──────────────────────────
-    image_description = doc.get("image_description", "")
-    desc_term_hits = percolate_terms(es, image_description)
-
-    # Merge top term labels into summary
     top_term_labels = sorted(
         {h["label"] for h in ocr_term_hits + desc_term_hits
-         if h["score"] >= TERM_SCORE_MED},
+         if h.get("score", 0) >= TERM_SCORE_MED},
         key=str,
     )
     if top_term_labels:
         all_matched_labels.update(top_term_labels)
 
-    # ── 5. Build phi_summary ───────────────────────────────────────────────────
-    term_detected = bool(ocr_term_hits)
-    phi_detected = total_detections > 0 or term_detected
+    # ── 4. Build phi_summary ───────────────────────────────────────────────────
+    phi_detected = total_detections > 0 or bool(ocr_term_hits)
 
     phi_summary = {
         "detected": phi_detected,
@@ -126,17 +131,11 @@ def process_image(es: Elasticsearch, doc_id: str, doc: dict) -> dict:
         "matched_labels": sorted(all_matched_labels),
     }
 
-    term_evidence = {
-        "ocr_hits": ocr_term_hits,
-        "description_hits": desc_term_hits,
-    }
-
-    # ── 6. Write back to dicom-images ─────────────────────────────────────────
+    # ── 5. Write back to dicom-images ─────────────────────────────────────────
     update_image_doc(es, doc_id, {
         "ocr_blocks": enriched_blocks,
         "ocr_text": ocr_text,
         "phi_summary": phi_summary,
-        "term_evidence": term_evidence,
         "processed": True,
     })
 

@@ -1,0 +1,124 @@
+version: "1"
+name: DICOM PHI Detection Pipeline
+description: Run PHI percolation queries in parallel, each branch writes its results to dicom-images
+
+triggers:
+  - type: manual
+    inputs:
+      properties:
+        doc_id:
+          type: string
+          description: Elasticsearch document ID of the DICOM image
+        ocr_text:
+          type: string
+          description: Full OCR text (all blocks joined)
+        image_description:
+          type: string
+          description: VLM image description (optional)
+      required:
+        - doc_id
+        - ocr_text
+
+steps:
+  - name: percolate_parallel
+    type: parallel
+    mode: settled
+    branches:
+      - name: term_ocr
+        steps:
+          - name: term_percolate_ocr
+            type: elasticsearch.request
+            with:
+              method: POST
+              path: /dicom-phi-terms/_search
+              body:
+                query:
+                  percolate:
+                    field: query
+                    document:
+                      terms_text: "{{ inputs.ocr_text }}"
+                _source:
+                  - term
+                  - label
+                  - category
+                  - severity
+                size: 50
+          - name: write_ocr_hits
+            type: elasticsearch.request
+            with:
+              method: POST
+              path: /dicom-images/_update/{{ inputs.doc_id }}
+              body:
+                doc:
+                  term_evidence:
+                    ocr_hits_json: "{{ steps.term_percolate_ocr.output.hits.hits | json }}"
+
+      - name: term_desc
+        steps:
+          - name: term_percolate_desc
+            type: elasticsearch.request
+            with:
+              method: POST
+              path: /dicom-phi-terms/_search
+              body:
+                query:
+                  percolate:
+                    field: query
+                    document:
+                      terms_text: "{{ inputs.image_description | default: inputs.ocr_text }}"
+                _source:
+                  - term
+                  - label
+                  - category
+                  - severity
+                size: 50
+          - name: write_desc_hits
+            type: elasticsearch.request
+            with:
+              method: POST
+              path: /dicom-images/_update/{{ inputs.doc_id }}
+              body:
+                doc:
+                  term_evidence:
+                    description_hits_json: "{{ steps.term_percolate_desc.output.hits.hits | json }}"
+
+      - name: regex
+        steps:
+          - name: regex_percolate
+            type: elasticsearch.request
+            with:
+              method: POST
+              path: /dicom-phi-percolator/_search
+              body:
+                query:
+                  percolate:
+                    field: query
+                    document:
+                      percolate_text: "{{ inputs.ocr_text }}"
+                _source:
+                  - label
+                  - category
+                  - severity
+                  - description
+                size: 50
+          - name: write_regex_hits
+            type: elasticsearch.request
+            with:
+              method: POST
+              path: /dicom-images/_update/{{ inputs.doc_id }}
+              body:
+                doc:
+                  term_evidence:
+                    regex_hits_json: "{{ steps.regex_percolate.output.hits.hits | json }}"
+
+  - name: mark_complete
+    type: elasticsearch.request
+    on-failure:
+      continue: true
+    with:
+      method: POST
+      path: /dicom-images/_update/{{ inputs.doc_id }}
+      body:
+        doc:
+          term_evidence:
+            complete: true
